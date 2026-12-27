@@ -175,6 +175,8 @@ a.live:hover{text-decoration:underline}
     <h2>Así está el mercado ahora <small>Índices de EE.UU., el dólar y la Bolsa de Santiago</small>
       <span class="ctl"><button id="hoyReload" type="button">Actualizar</button></span></h2>
     <div class="w tk" id="wTickers"></div>
+    <div class="w tk tk2" id="wTickers2"></div>
+    <div class="w tk tk2" id="wTickers3"></div>
     <p class="note">S&amp;P 500, Nasdaq 100 y Dow Jones: precio de referencia de FOREX.com que sigue a cada índice casi al instante (no es el índice oficial, que en los recuadros gratuitos llega con 15 min de retraso). Dólar: mercado de divisas, en pesos por dólar. IPSA: con 15 min de retraso (marca D).</p>
   </div>
   <div class="kpis" id="kpis">
@@ -2034,7 +2036,8 @@ function renderEarnings(){
 
 function loadHoy(force){ loadDolar(force); loadVix(force); loadFavQuotes(force); loadEarnings(false); }
 function mountHoy(){
-  mount('wTickers', 'tickers', {symbols: HOY_TICKERS, isTransparent: true, showSymbolLogo: true, colorTheme: 'dark', locale: 'es', width: '100%'});
+  if (isPhone()) [[0, 2, 'wTickers'], [2, 4, 'wTickers2'], [4, 5, 'wTickers3']].forEach(q => mount(q[2], 'tickers', {symbols: HOY_TICKERS.slice(q[0], q[1]), isTransparent: true, showSymbolLogo: true, colorTheme: 'dark', locale: 'es', width: '100%'}));
+  else mount('wTickers', 'tickers', {symbols: HOY_TICKERS, isTransparent: true, showSymbolLogo: true, colorTheme: 'dark', locale: 'es', width: '100%'});
   whenVisible($('wEvents'), () => mount('wEvents', 'events', {colorTheme: 'dark', isTransparent: true, width: '100%', height: '100%', locale: 'es', importanceFilter: '0,1', countryFilter: 'us,cl'}));
   renderDolar(); renderConv(); renderVix(); renderFavDay(); renderEarnings();
   loadHoy(true);
@@ -2240,7 +2243,7 @@ $('ajSheetDel').addEventListener('click', () => { RD_SHEET = ''; try { localStor
 
 // ---- Revisión: el auditor dentro de la app ----
 function fhCheck(path, ok){
-  if (!fh.key) return Promise.reject(new Error('falta tu clave de Finnhub (arriba en Ajustes)'));
+  if (!fh.key) { const e = new Error('falta tu clave de Finnhub (arriba en Ajustes)'); e.warn = true; return Promise.reject(e); }
   return Promise.race([fetch(fhApi(path), {cache: 'no-store'}).then(r => {
     if (r.status === 401) throw new Error('Finnhub rechaza la clave guardada');
     if (r.status === 403) { const e = new Error('tu plan gratis no lo incluye'); e.warn = true; throw e; }
@@ -2250,7 +2253,7 @@ function fhCheck(path, ok){
   }), new Promise((_, ko) => setTimeout(() => ko(new Error('sin respuesta')), 15000))]).then(j => { const v = ok(j); if (v == null) throw new Error('respuesta inesperada'); return v; });
 }
 function wsCheck(){
-  if (!fh.key) return Promise.reject(new Error('falta tu clave de Finnhub (arriba en Ajustes)'));
+  if (!fh.key) { const e = new Error('falta tu clave de Finnhub (arriba en Ajustes)'); e.warn = true; return Promise.reject(e); }
   return new Promise((res, rej) => {
     let w = null;
     const t = setTimeout(() => { try { w && w.close(); } catch (e) {} rej(new Error('no conectó en 10 segundos')); }, 10000);
@@ -2265,7 +2268,7 @@ function sheetCheck(q, fn){
 }
 const AJ_CHECKS = [
   ['Gráficos de TradingView', () => Promise.race([fetch('https://s3.tradingview.com/external-embedding/embed-widget-tickers.js', {mode: 'no-cors', cache: 'no-store'}), new Promise((_, ko) => setTimeout(() => ko(new Error('sin respuesta')), 15000))]).then(() => 'responden')],
-  ['Dólar observado (mindicador.cl)', () => fetchText('https://mindicador.cl/api/dolar', 15000).then(t => { const j = JSON.parse(t), s = j && j.serie && j.serie[0]; if (!s) throw new Error('sin valores'); return '$' + nf(s.valor, 2) + ', vigente el ' + diaCorto(String(s.fecha).slice(0, 10)); })],
+  ['Dólar observado (mindicador.cl)', () => fetchText('https://mindicador.cl/api/dolar', 30000).catch(e => { if (/sin respuesta/.test(msgOf(e))) { const w = new Error('mindicador.cl tardó más de 30 segundos; la app reintenta sola y mientras muestra el último valor'); w.warn = true; throw w; } throw e; }).then(t => { const j = JSON.parse(t), s = j && j.serie && j.serie[0]; if (!s) throw new Error('sin valores'); return '$' + nf(s.valor, 2) + ', vigente el ' + diaCorto(String(s.fecha).slice(0, 10)); })],
   ['Hoja de Google: precios y VIX', () => sheetCheck('&headers=0&sheet=precios&range=A1:J80', t => { const r = csvRows(t), n = r.filter(x => x[0] === 'grande' && rdNum(x[6]) != null).length, v = r.find(x => x[0] === 'indice'); if (!n) throw new Error('la hoja respondió sin precios'); return n + ' empresas grandes con precio' + (v && rdNum(v[6]) != null ? ' y el VIX en ' + nf(rdNum(v[6]), 2) : ', falta el VIX'); })],
   ['Hoja de Google: listas del día', () => sheetCheck('&headers=1&sheet=movers&range=A1:G120', t => { const n = csvRows(t).slice(1).filter(r => /^[A-Z]/.test(String(r[1] || ''))).length; if (!n) throw new Error('la lista vino vacía'); return n + ' acciones que suben hoy'; })],
   ['Hoja de Google: salidas a bolsa', () => sheetCheck('&headers=1&sheet=importar&range=A1:F60', t => { if (/#REF|desktop web browser|allow access/i.test(t)) throw new Error('la hoja pide «Permitir acceso»: ábrela en el computador y acéptalo'); return (csvRows(t).length - 1) + ' filas'; })],
@@ -2335,6 +2338,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:16px}  /* con menos de 16 px el iPhone hace zoom al escribir */
 nav.tabs svg{display:none}
+.tk2{display:none}
 .backbar,#mas .backbar{display:none}
 .mas-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .mas-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);min-height:64px}
@@ -2377,7 +2381,7 @@ nav.tabs svg{display:none}
   .note{font-size:12.5px}
   .h420{height:400px}.h480{height:460px}.h520{height:520px}.h640{height:560px}.h720{height:600px}
   /* Resumen */
-  .hoy-mk .tk{height:auto;min-height:150px}
+  .hoy-mk .tk{height:74px;min-height:0}.hoy-mk .tk2{display:block}
   .kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:12px -12px;padding:0 12px 4px;scrollbar-width:none}
   .kpis::-webkit-scrollbar{display:none}
   .kpi{flex:0 0 84%;scroll-snap-align:center;min-height:200px}

@@ -1938,7 +1938,7 @@ function renderFavDay(){
   const live = $('session').classList.contains('open');
   box.appendChild(el('div', 'k-l', live ? 'Tu lista hoy · en vivo' : 'Tu lista · última sesión'));
   const say = (big, small) => { box.appendChild(el('div', 'k-v k-wait', big)); if (small) box.appendChild(el('small', 'k-s', small)); };
-  if (hoy.favErr === 'nokey') { say('—', 'Para verlo, guarda tu clave gratuita de Finnhub en la pestaña Explorador y empresas nuevas (Pizarra al segundo). Es la misma clave: no hace falta otra.'); return; }
+  if (hoy.favErr === 'nokey') { say('—', 'Para verlo, guarda tu clave gratuita de Finnhub en Más › Ajustes. Es la misma clave: no hace falta otra.'); return; }
   if (hoy.favErr === 'nofav') { say('—', 'Marca favoritas con la estrella en Mi lista.'); return; }
   const rows = favList().map(x => { const s = tick(x.s).toUpperCase(); return {s: s, q: hoy.fav[s]}; })
     .filter((r, i, a) => r.q && r.q.dp != null && a.findIndex(o => o.s === r.s) === i);
@@ -2003,7 +2003,7 @@ const ERN_HOUR = {bmo: 'antes de la apertura', amc: 'después del cierre', dmh: 
 function renderEarnings(){
   const ul = $('ernList'), note = $('ernNote'); ul.textContent = ''; note.textContent = '';
   const msg = t => ul.appendChild(el('li', 'nofav', t));
-  if (hoy.ernErr === 'nokey') { msg('Para ver las fechas, guarda tu clave gratuita de Finnhub en la pestaña Explorador y empresas nuevas (Pizarra al segundo).'); return; }
+  if (hoy.ernErr === 'nokey') { msg('Para ver las fechas, guarda tu clave gratuita de Finnhub en Más › Ajustes.'); return; }
   const names = {}; favList().forEach(x => { names[tick(x.s).toUpperCase()] = x.d; });
   const e = hoy.ern, today = nyIso(0);
   const errTxt = hoy.ernErr === 'denied' ? 'Finnhub no entregó el calendario: la clave no es válida o tu plan no lo incluye.'
